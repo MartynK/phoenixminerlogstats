@@ -81,14 +81,25 @@ ui <- fluidPage(
             checkboxInput("dtims","Delay between blocks", value = TRUE),
             checkboxInput("mnrange","Mean/range cards"),
             checkboxInput("histplot","Histogram"),
-            textOutput("grovel")
+            textOutput("grovel"),
+            checkboxInput("testing","AB testing"), 
+            uiOutput("testinput")
         ),
 
         # Show a plot of the generated distribution
         mainPanel(
-           plotOutput("dtimsPlot"),
-           plotOutput("mnrangePlot"),
-           plotOutput("histPlot")
+            #uiOutput(outputID = "dtimsPlot")#,
+            
+            
+             conditionalPanel( exists(input) == TRUE  &
+                 input$mnrange == TRUE,
+                 plotOutput("mnrangePlot"))#,
+            # conditionalPanel(
+            #     input$histplot == TRUE,
+            #     plotOutput("histPlot")),
+            # conditionalPanel(
+            #     input$dtims == TRUE,
+            #     plotOutput("testoutput"))
         )
     )
 )
@@ -96,14 +107,14 @@ ui <- fluidPage(
 # Define server logic required to draw a histogram
 server <- function(input, output) {
 
-    data <- reactiveVal()
+    data <- reactiveVal(NULL)
 
     observeEvent(input$convert_button, {
         req(input$log1)
         input$log1$datapath  %>% data_to_times() %>% data() 
     })
     
-    output$mnrangePlot <- renderPlot({
+    output$mnrangePlot <- renderUI({
         
         req(input$convert_button == TRUE &
             input$mnrange == TRUE)
@@ -247,6 +258,35 @@ server <- function(input, output) {
     
     output$grovel <- renderText( "If you found this useful, please consider donating hash power or ETH to: \n 
                                  0x253b92ccb486b0755b348d4b83b1c59e4819d034" )
+    
+    output$testinput <- renderUI({
+        req( input$testing == TRUE)
+        fileInput("log2", "Upload log file",
+                  multiple = FALSE)
+        
+    })
+    
+    output$testoutput <- renderPlot({
+        req( input$log2)
+        #req( data() != NULL)
+        
+        datab <- input$log2$datapath  %>% data_to_times() %>% get_wait_times()
+        dataa <- data() %>% get_wait_times()
+
+        NSIM <- 501
+        sta  <- rep(NA, NSIM)
+        test <- data.frame(
+            val = c( dataa, datab),
+            ori = c(rep("A", length(dataa)),rep("B", length(datab)))
+        )
+        for (i in 1:NSIM) {
+            sta[i] <- median( test$val[sample( test$ori) == "A"]) -
+                median( test$val[sample( test$ori) == "B"])
+        }
+        hist(sta)
+        abline(v = median( test$val[test$ori == "A"]) -
+                   median( test$val[test$ori == "B"]))
+    })
 }
 
 # Run the application 
